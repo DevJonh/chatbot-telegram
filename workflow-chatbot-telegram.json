@@ -1,0 +1,518 @@
+{
+  "name": "Bot Clima",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        416
+      ],
+      "id": "eaf25aba-f865-4f06-b764-b5b9ad44d4d7",
+      "name": "Telegram Trigger"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.openweathermap.org/data/2.5/weather",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        448,
+        416
+      ],
+      "id": "3fae746a-042b-4aca-9398-805884b629c6",
+      "name": "HTTP Request",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.cod }}",
+                    "rightValue": 200,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "id": "7121bfb3-40a5-4126-816e-e5274931bba1"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e8b8be55-8c99-457b-b737-28cbdd5b865e",
+                    "leftValue": "={{ $json.error.status }}",
+                    "rightValue": 401,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "5a0cd67b-63c4-4369-bcaa-60815a506201",
+                    "leftValue": "={{ $json.error.status }}",
+                    "rightValue": 404,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        400
+      ],
+      "id": "08f70de2-e86a-47c8-b35a-dfebf5d9de35",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Você é um formatador de texto.\n\nReescreva a mensagem abaixo de forma natural e clara.\nRetorne SOMENTE o texto válido com um icone que represente o clima no início do texto, sem texto extra.\n\nRetorne apenas uma frase em linha única.\nNão use quebras de linha.\nNão use markdown.\nNão use blocos de código.\n\nMensagem:\n{{$json.message}}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        224
+      ],
+      "id": "f9c3b2f4-a84f-4920-9ece-81ba8ed7c687",
+      "name": "Message a model",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cidade = $input.first().json.name;\nconst temp = $input.first().json.temp;\nconst descricao = $input.first().json.description;\nconst clima = $input.first().json.clima;\nconst icon = escolherIcon(clima)\n\nfunction escolherIcon(clima){\n  switch(clima){\n    case 'Clear':\n      return '☀️';\n    case 'Rain':\n      return '🌧️';\n      case 'Snow':\n      return '❄️';\n      case 'Clouds':\n      return '🌥️';\n      case 'Atmosphere':\n      return '🌫️';\n      case 'Drizzle':\n      return '🌦️';\n      case 'Thunderstorm':\n      return '⛈️';\n  }\n}\n\nreturn [{\n  json: {\n    ok: true,\n    message: `${icon} O clima em ${cidade} é ${descricao} com temperatura de ${temp}°C.`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        224
+      ],
+      "id": "36a5aea2-084b-4d51-a6ec-9a069a1e4af2",
+      "name": "Format Weather"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n\nreturn [{\n  json: {\n    ok: true,\n    message: `🚫 Estamos com problemas interno. Tente novamente mais tarde.`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        416
+      ],
+      "id": "260b49be-4b06-4674-8f22-a4bd65c4550f",
+      "name": "Format Message Erro Interno"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n\nreturn [{\n  json: {\n    ok: true,\n    message: `❌ Cidade não encontrada. Informe a Cidade ou use o formato Cidade,UF (ex.: São Paulo,SP). Para cidades estrangeira informar apenas a Cidade ou Cidade,CC (ex.: Miami ou Buenos Aires, AR).`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        608
+      ],
+      "id": "c8b3cabc-f391-4da2-9558-8f9bc366332a",
+      "name": "Format Message City not found"
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($input.first().json.content && $input.first().json.content.parts) {\n\n  let raw = $input.first().json.content.parts[0].text;\n  raw = raw.trim();\n\n  return [{\n    json: {\n      message: raw,\n      source: \"gemini\"\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    message: $('Format Weather').first().json.message,\n    source: \"fallback\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        224
+      ],
+      "id": "5e61a49c-2bf6-421f-a898-d8340d64fae8",
+      "name": "Gemini Fallback"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        224
+      ],
+      "id": "5a726d95-943d-4694-bbf3-41fa9d0f8094",
+      "name": "Send message"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1408,
+        416
+      ],
+      "id": "5db0d080-8078-485d-a21e-f03b106d7a7f",
+      "name": "Send a message erro"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1408,
+        608
+      ],
+      "id": "c160a856-1249-4569-8303-aca85d61788c",
+      "name": "Send a message not found"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5a15d276-a09e-431e-bc47-63c88b1b45f2",
+              "name": "queue",
+              "value": "={{ (() => {\n  const estadosBR = [\n    \"AC\",\"AL\",\"AP\",\"AM\",\"BA\",\"CE\",\"DF\",\"ES\",\"GO\",\"MA\",\"MT\",\"MS\",\n    \"MG\",\"PA\",\"PB\",\"PR\",\"PE\",\"PI\",\"RJ\",\"RN\",\"RS\",\"RO\",\"RR\",\"SC\",\"SP\",\"SE\",\"TO\"\n  ];\n\n  let texto = $input.first().json.message.text\n    .normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\")\n    .toLowerCase()\n    .replace(/(^|\\s)\\S/g, l => l.toUpperCase());\n\n  const partes = texto.split(\",\");\n\n  // Se não tiver vírgula → só cidade\n  if (partes.length === 1) {\n    return texto;\n  }\n\n  // Se tiver cidade + estado\n  if (partes.length === 2) {\n    let cidade = partes[0].trim();\n    let uf = partes[1].trim().toUpperCase();\n\n    if (estadosBR.includes(uf)) {\n      return `${cidade},${uf},BR`;\n    } else {\n      return `${cidade},${uf}`;\n    }\n  }\n\n  return texto;\n})() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        416
+      ],
+      "id": "dae7edc6-4cf0-4ea2-9d9b-b3bca1678b99",
+      "name": "Normalize"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        608
+      ],
+      "id": "ce9ac857-5262-4395-a23e-a940250e7cd7",
+      "name": "Not Found"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0e3451a-ab2b-4209-b435-4a33ec9669c6",
+              "name": "message",
+              "value": "❌ Cidade não encontrada. Informe apenas a cidade ou use o formato Cidade,UF (ex.: São Paulo,SP).",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        416
+      ],
+      "id": "56004770-2e10-4f5c-9f67-b5d8ba9dd943",
+      "name": "Erro crendential"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bb51d15b-f60c-4be4-8784-cfede65b7361",
+              "name": "temp",
+              "value": "={{ Math.round($json.main.temp - 273.15) }}",
+              "type": "number"
+            },
+            {
+              "id": "c494148b-3c09-4b19-ad8a-b1abb9681797",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "2ae9c5bd-c4e6-4c11-b256-6f7ff424e2f3",
+              "name": "description",
+              "value": "={{ $json.weather[0].description }}",
+              "type": "string"
+            },
+            {
+              "id": "d12abe30-15b6-471d-aa93-8ffe3a4c3930",
+              "name": "clima",
+              "value": "={{ $json.weather[0].main }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        224
+      ],
+      "id": "b6f693ee-8a2c-4955-8c47-2a04c6a15a18",
+      "name": "Sucesso"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erro crendential",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Gemini Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Weather": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Message Erro Interno": {
+      "main": [
+        [
+          {
+            "node": "Send a message erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Message City not found": {
+      "main": [
+        [
+          {
+            "node": "Send a message not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Fallback": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Found": {
+      "main": [
+        [
+          {
+            "node": "Format Message City not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erro crendential": {
+      "main": [
+        [
+          {
+            "node": "Format Message Erro Interno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sucesso": {
+      "main": [
+        [
+          {
+            "node": "Format Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "0df0c584-c4db-4c19-800b-d6e22a2a64cf",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "jpBk1t4fYE2i91qh",
+  "tags": []
+}

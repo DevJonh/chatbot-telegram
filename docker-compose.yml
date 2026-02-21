@@ -1,0 +1,142 @@
+services:
+  n8n-editor:
+    image: n8nio/n8n:2.0.3
+    container_name: n8n-editor-ftr
+    ports:
+      - 5678:5678
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+    environment:
+      - GENERIC_TIMEZONE="America/Sao_Paulo"
+      ## POSTGRES
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_DATABASE=${POSTGRES_DB}
+      - DB_POSTGRESDB_HOST=${POSTGRES_HOST}
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_USER=${POSTGRES_USER}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD}
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - N8N_GIT_NODE_DISABLE_BARE_REPOS=true
+      - N8N_RUNNERS_ENABLED=true
+      ## Queue Mode
+      - EXECUTIONS_MODE=queue
+      - QUEUE_BULL_REDIS_HOST=redis
+      - OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS=true
+      ## Webhook
+      - WEBHOOK_URL=${WEBHOOK_URL}
+
+      ## N8N
+      - N8N_HOST=${N8N_HOST}
+      - N8N_PORT=${N8N_PORT}
+      - N8N_PROTOCOL=https
+      - N8N_SECURE_COOKIE=true
+
+      ## Permitir o uso de NODE ou pacotes externos
+      - N8N_EXECUTE_COMMAND_ENABLED=true
+      - NODE_FUNCTION_ALLOW_BUILTIN=*
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+
+    networks:
+      - n8n-ftr
+    depends_on:
+      - postgres
+      - redis
+    restart: always
+
+  n8n-worker:
+    image: n8nio/n8n:2.0.3
+    command: worker
+    ports:
+      - 5679:5678
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+    environment:
+      - GENERIC_TIMEZONE="America/Sao_Paulo"
+      ## POSTGRES
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_DATABASE=${POSTGRES_DB}
+      - DB_POSTGRESDB_HOST=${POSTGRES_HOST}
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_USER=${POSTGRES_USER}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD}
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - N8N_GIT_NODE_DISABLE_BARE_REPOS=true
+      - N8N_RUNNERS_ENABLED=true
+      ## Queue Mode
+      - EXECUTIONS_MODE=queue
+      - QUEUE_BULL_REDIS_HOST=redis
+      - OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS=true
+      ## Webhook
+      - WEBHOOK_URL=${WEBHOOK_URL}
+
+      ## N8N
+      - N8N_HOST=${N8N_HOST}
+      - N8N_PORT=${N8N_PORT}
+      - N8N_PROTOCOL=https
+      - N8N_SECURE_COOKIE=true
+
+      ## Permitir o uso de NODE ou pacotes externos
+      - N8N_EXECUTE_COMMAND_ENABLED=true
+      - NODE_FUNCTION_ALLOW_BUILTIN=*
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+
+    networks:
+      - n8n-ftr
+    depends_on:
+      - postgres
+      - redis
+    restart: always
+
+  postgres:
+    image: ankane/pgvector
+    ports:
+      - 5432:5432
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+
+    networks:
+      - n8n-ftr
+
+    restart: always
+
+  redis:
+    image: redis:alpine
+    ports:
+      - 6379:6379
+
+    volumes:
+      - ./redis-data:/data
+
+    networks:
+      - n8n-ftr
+    restart: always
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    ports:
+      - 4040:4040
+    volumes:
+      - ./ngrok-data:/etc
+    command:
+      - http
+      - n8n-editor:5678
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+      - USER=ngrok
+      - HOME=/tmp
+
+    networks:
+      - n8n-ftr
+    depends_on:
+      - n8n-editor
+
+networks:
+  n8n-ftr:
+    driver: bridge
